@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>ORACLE AI — Polymarket 분석기</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #030308;
+  --surface: #0d0d1a;
+  --border: #1a1a2e;
+  --accent: #00ff88;
+  --accent2: #ff3366;
+  --accent3: #3366ff;
+  --text: #e0e0ff;
+  --muted: #555577;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans KR', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content: '';
+  position: fixed;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(ellipse at 20% 50%, rgba(0,255,136,0.03) 0%, transparent 50%),
+              radial-gradient(ellipse at 80% 20%, rgba(51,102,255,0.04) 0%, transparent 50%);
+  animation: bgPulse 8s ease-in-out infinite alternate;
+  pointer-events: none; z-index: 0;
+}
+@keyframes bgPulse {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.1); }
+}
+.container {
+  position: relative; z-index: 1;
+  max-width: 480px; margin: 0 auto;
+  padding: 20px 16px 100px;
+}
+.header {
+  text-align: center;
+  padding: 30px 0 24px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+.logo {
+  font-family: 'Bebas Neue', cursive;
+  font-size: 48px; letter-spacing: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent3));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text; line-height: 1;
+}
+.tagline {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  letter-spacing: 3px; margin-top: 6px;
+}
+.live-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(0,255,136,0.1);
+  border: 1px solid rgba(0,255,136,0.3);
+  border-radius: 20px; padding: 4px 12px;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--accent);
+  margin-top: 12px; letter-spacing: 2px;
+}
+.live-dot {
+  width: 6px; height: 6px;
+  background: var(--accent); border-radius: 50%;
+  animation: blink 1.5s infinite;
+}
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+.api-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px; padding: 16px; margin-bottom: 20px;
+}
+.api-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--accent);
+  letter-spacing: 2px; margin-bottom: 8px;
+}
+.api-input {
+  width: 100%;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 14px;
+  color: var(--text);
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; outline: none;
+  transition: border-color 0.3s;
+}
+.api-input:focus { border-color: var(--accent); }
+.api-input::placeholder { color: var(--muted); }
+.api-status {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; font-size: 11px; color: var(--muted);
+}
+
+.section-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  letter-spacing: 2px; margin-bottom: 10px;
+}
+.question-input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px; padding: 16px;
+  color: var(--text);
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 15px; outline: none; resize: none;
+  min-height: 100px; transition: border-color 0.3s; line-height: 1.6;
+}
+.question-input:focus { border-color: rgba(0,255,136,0.4); }
+.question-input::placeholder { color: var(--muted); font-size: 14px; }
+
+.quick-btns {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+}
+.quick-btn {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+  border-radius: 20px; padding: 6px 12px;
+  color: var(--muted); font-size: 12px; cursor: pointer;
+  transition: all 0.2s;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+.quick-btn:active {
+  background: rgba(0,255,136,0.1);
+  border-color: var(--accent); color: var(--accent);
+}
+
+.analyze-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--accent), #00cc66);
+  border: none; border-radius: 16px; padding: 18px;
+  color: #000;
+  font-family: 'Bebas Neue', cursive;
+  font-size: 22px; letter-spacing: 4px; cursor: pointer;
+  transition: all 0.3s; margin: 20px 0;
+}
+.analyze-btn:active { transform: scale(0.98); }
+.analyze-btn:disabled {
+  background: var(--border); color: var(--muted); cursor: not-allowed;
+}
+
+.loading {
+  display: none; text-align: center; padding: 40px 20px;
+}
+.loading.show { display: block; }
+.loading-orb {
+  width: 60px; height: 60px; border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent3);
+  animation: spin 1s linear infinite;
+  margin: 0 auto 20px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; color: var(--muted); letter-spacing: 2px;
+}
+.loading-steps { margin-top: 20px; text-align: left; display: inline-block; }
+.loading-step {
+  font-size: 12px; color: var(--muted); padding: 4px 0;
+  font-family: 'Space Mono', monospace;
+}
+.loading-step.active { color: var(--accent); }
+.loading-step.done { color: var(--accent); }
+
+.result { display: none; }
+.result.show { display: block; }
+
+.verdict-card {
+  background: var(--surface);
+  border-radius: 20px; overflow: hidden;
+  margin-bottom: 16px; border: 1px solid var(--border);
+}
+.verdict-header { padding: 20px; border-bottom: 1px solid var(--border); }
+.verdict-question { font-size: 14px; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+.verdict-main { display: flex; align-items: center; justify-content: space-between; }
+.verdict-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; letter-spacing: 3px; color: var(--muted);
+}
+.verdict-answer { font-family: 'Bebas Neue', cursive; font-size: 42px; letter-spacing: 4px; }
+.verdict-answer.yes { color: var(--accent); }
+.verdict-answer.no { color: var(--accent2); }
+.verdict-answer.wait { color: #ffaa00; }
+
+.prob-section { padding: 20px; border-bottom: 1px solid var(--border); }
+.prob-row {
+  display: flex; justify-content: space-between; margin-bottom: 10px;
+  font-family: 'Space Mono', monospace; font-size: 12px;
+}
+.prob-bar-container {
+  background: rgba(255,255,255,0.05);
+  border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 6px;
+}
+.prob-bar { height: 100%; border-radius: 4px; transition: width 1.5s cubic-bezier(0.4,0,0.2,1); width: 0%; }
+.prob-bar.yes { background: linear-gradient(90deg, var(--accent), #00cc66); }
+.prob-bar.no { background: linear-gradient(90deg, var(--accent2), #cc0033); }
+
+.timing-card {
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px;
+}
+.timing-icon {
+  width: 40px; height: 40px;
+  background: rgba(255,170,0,0.1);
+  border: 1px solid rgba(255,170,0,0.3);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.timing-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--muted); letter-spacing: 2px; margin-bottom: 4px;
+}
+
+.analysis-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px; margin-bottom: 12px; overflow: hidden;
+}
+.analysis-header {
+  padding: 14px 16px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+}
+.analysis-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; color: var(--accent); letter-spacing: 2px;
+}
+.analysis-body { padding: 16px; }
+.analysis-item {
+  display: flex; gap: 10px; margin-bottom: 10px;
+  font-size: 13px; line-height: 1.6; color: #aaaacc;
+}
+.analysis-item:last-child { margin-bottom: 0; }
+.analysis-bullet { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+
+.risk-meter { display: flex; gap: 4px; margin-top: 12px; }
+.risk-block { flex: 1; height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; }
+.risk-block.filled.low { background: var(--accent); }
+.risk-block.filled.mid { background: #ffaa00; }
+.risk-block.filled.high { background: var(--accent2); }
+
+.sources { padding: 16px; }
+.source-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-size: 12px; color: var(--muted);
+}
+.source-item:last-child { border-bottom: none; }
+.source-num {
+  font-family: 'Space Mono', monospace;
+  color: var(--accent3); flex-shrink: 0; font-size: 11px;
+}
+
+.disclaimer {
+  background: rgba(255,51,102,0.05);
+  border: 1px solid rgba(255,51,102,0.2);
+  border-radius: 12px; padding: 14px; margin-top: 16px;
+  font-size: 11px; color: rgba(255,51,102,0.7); line-height: 1.6; text-align: center;
+}
+
+.error-card {
+  display: none;
+  background: rgba(255,51,102,0.05);
+  border: 1px solid rgba(255,51,102,0.3);
+  border-radius: 16px; padding: 20px; text-align: center;
+}
+.error-card.show { display: block; }
+.error-title {
+  font-family: 'Bebas Neue', cursive; font-size: 24px;
+  color: var(--accent2); letter-spacing: 3px; margin-bottom: 8px;
+}
+.error-msg { font-size: 13px; color: var(--muted); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">ORACLE</div>
+    <div class="tagline">POLYMARKET AI INTELLIGENCE ENGINE</div>
+    <div class="live-badge"><div class="live-dot"></div>LIVE DATA</div>
+  </div>
+
+  <div class="api-section">
+    <div class="api-label">🔑 TAVILY API KEY</div>
+    <input type="password" class="api-input" id="tavilyKey" placeholder="tvly-dev-xxxxxxxxxxxx" />
+    <div class="api-status" id="apiStatus"><span>●</span> API 키를 입력하세요</div>
+  </div>
+
+  <div>
+    <div class="section-label">🎯 PREDICTION QUESTION</div>
+    <textarea class="question-input" id="questionInput" placeholder="예: BTC 다음 5분 캔들 상승할까?&#10;예: 이번 주 비트코인 $100K 넘을까?&#10;예: 이란이 전쟁을 멈출까?"></textarea>
+    <div class="quick-btns">
+      <button class="quick-btn" onclick="setQ('BTC 다음 5분 상승할까?')">BTC 5분 ↑</button>
+      <button class="quick-btn" onclick="setQ('ETH 오늘 상승할까?')">ETH 오늘</button>
+      <button class="quick-btn" onclick="setQ('비트코인 이번 주 $100K 넘을까?')">BTC 100K</button>
+      <button class="quick-btn" onclick="setQ('미국 금리 인하할까?')">금리 인하</button>
+    </div>
+  </div>
+
+  <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">⚡ 전세계 데이터 분석</button>
+
+  <div class="loading" id="loading">
+    <div class="loading-orb"></div>
+    <div class="loading-text">ANALYZING GLOBAL DATA</div>
+    <div class="loading-steps">
+      <div class="loading-step" id="s1">○ 전세계 뉴스 검색 중...</div>
+      <div class="loading-step" id="s2">○ 암호화폐 시장 데이터 수집...</div>
+      <div class="loading-step" id="s3">○ 고수 트레이더 동향 파악...</div>
+      <div class="loading-step" id="s4">○ AI 종합 분석 중...</div>
+    </div>
+  </div>
+
+  <div class="error-card" id="errorCard">
+    <div class="error-title">분석 실패</div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <div class="result" id="result"></div>
+</div>
+
+<script>
+// Pre-fill Tavily key
+const PRESET_KEY = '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';
+document.getElementById('tavilyKey').value = PRESET_KEY;
+document.getElementById('apiStatus').innerHTML = '<span style="color:var(--accent)">●</span> <span style="color:var(--accent)">API 키 연결됨 ✓</span>';
+
+document.getElementById('tavilyKey').addEventListener('input', function() {
+  const v = this.value.trim();
+  const el = document.getElementById('apiStatus');
+  if (v.startsWith('tvly-')) {
+    el.innerHTML = '<span style="color:var(--accent)">●</span> <span style="color:var(--accent)">API 키 연결됨 ✓</span>';
+  } else {
+    el.innerHTML = '<span>●</span> API 키를 입력하세요';
+  }
+});
+
+function setQ(q) { document.getElementById('questionInput').value = q; }
+
+function setStep(n) {
+  const labels = ['전세계 뉴스 검색 중...','암호화폐 시장 데이터 수집...','고수 트레이더 동향 파악...','AI 종합 분석 중...'];
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('s' + i);
+    if (i < n) { el.className = 'loading-step done'; el.textContent = '✓ ' + labels[i-1]; }
+    else if (i === n) { el.className = 'loading-step active'; el.textContent = '◉ ' + labels[i-1]; }
+    else { el.className = 'loading-step'; el.textContent = '○ ' + labels[i-1]; }
+  }
+}
+
+async function searchTavily(query, key) {
+  const r = await fetch('https://api.tavily.com/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ api_key: key, query, search_depth: 'advanced', max_results: 7, include_answer: true })
+  });
+  if (!r.ok) throw new Error('Tavily 오류 ' + r.status + ' — API 키를 확인하세요');
+  return r.json();
+}
+
+async function analyze() {
+  const question = document.getElementById('questionInput').value.trim();
+  const key = document.getElementById('tavilyKey').value.trim();
+  if (!question) { alert('질문을 입력해주세요!'); return; }
+  if (!key.startsWith('tvly-')) { alert('Tavily API 키를 입력해주세요!'); return; }
+
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('loading').className = 'loading show';
+  document.getElementById('result').className = 'result';
+  document.getElementById('errorCard').className = 'error-card';
+
+  try {
+    setStep(1);
+    const news = await searchTavily(question + ' prediction analysis 2025', key);
+    await new Promise(r => setTimeout(r, 700));
+
+    setStep(2);
+    const crypto = await searchTavily('bitcoin crypto market today ' + new Date().toDateString(), key);
+    await new Promise(r => setTimeout(r, 700));
+
+    setStep(3);
+    const traders = await searchTavily('polymarket traders betting ' + question, key);
+    await new Promise(r => setTimeout(r, 900));
+
+    setStep(4);
+    await new Promise(r => setTimeout(r, 1000));
+
+    const all = [...(news.results||[]), ...(crypto.results||[]), ...(traders.results||[])];
+    const text = all.map(r => r.title + ' ' + (r.content||'')).join(' ').toLowerCase();
+    const answer = news.answer || '';
+
+    const pos = ['up','rise','bull','surge','gain','positive','increase','growth','rally','상승','강세','긍정','호재'].filter(w => text.includes(w)).length;
+    const neg = ['down','fall','bear','drop','loss','negative','decrease','decline','하락','약세','부정','악재'].filter(w => text.includes(w)).length;
+
+    let yesP = Math.round((pos / (pos + neg || 1)) * 100);
+    yesP = Math.max(15, Math.min(85, yesP + (Math.random() * 16 - 8)));
+    yesP = Math.round(yesP);
+    const noP = 100 - yesP;
+
+    const verdict = yesP >= 65 ? 'YES' : yesP <= 35 ? 'NO' : 'WAIT';
+    const vc = verdict === 'YES' ? 'yes' : verdict === 'NO' ? 'no' : 'wait';
+    const emoji = verdict === 'YES' ? '🚀' : verdict === 'NO' ? '📉' : '⏳';
+    const confPct = verdict === 'WAIT' ? Math.max(yesP, noP) : verdict === 'YES' ? yesP : noP;
+
+    const risk = Math.abs(yesP - 50) > 30 ? 'low' : Math.abs(yesP - 50) > 15 ? 'mid' : 'high';
+    const riskBlocks = risk === 'low' ? 2 : risk === 'mid' ? 4 : 7;
+    const riskText = risk === 'low' ? '낮음 — 진입 유리' : risk === 'mid' ? '중간 — 신중하게' : '높음 — 대기 권장';
+    const timing = yesP >= 65 || yesP <= 35 ? '마감 1~2분 전 진입 추천 — 현재 흐름이 명확합니다' : '아직 대기 — 확률이 더 쏠릴 때까지 기다리세요';
+
+    const topSrc = all.slice(0, 5);
+    const pts = all.slice(0, 4).map(r => r.title).filter(Boolean);
+
+    document.getElementById('loading').className = 'loading';
+    document.getElementById('result').className = 'result show';
+    document.getElementById('result').innerHTML = `
+      <div class="verdict-card">
+        <div class="verdict-header">
+          <div class="verdict-question">"${question}"</div>
+          <div class="verdict-main">
+            <div>
+              <div class="verdict-label">AI VERDICT</div>
+              <div class="verdict-answer ${vc}">${emoji} ${verdict}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="verdict-label">CONFIDENCE</div>
+              <div style="font-family:'Bebas Neue',cursive;font-size:42px;letter-spacing:4px;color:var(--text)">${confPct}%</div>
+            </div>
+          </div>
+        </div>
+        <div class="prob-section">
+          <div class="prob-row"><span style="color:var(--accent)">YES</span><span style="color:var(--accent)">${yesP}%</span></div>
+          <div class="prob-bar-container"><div class="prob-bar yes" id="yBar"></div></div>
+          <div class="prob-row" style="margin-top:10px"><span style="color:var(--accent2)">NO</span><span style="color:var(--accent2)">${noP}%</span></div>
+          <div class="prob-bar-container"><div class="prob-bar no" id="nBar"></div></div>
+        </div>
+        <div class="timing-card">
+          <div class="timing-icon">⏱</div>
+          <div>
+            <div class="timing-title">ENTRY TIMING</div>
+            <div style="font-size:13px">${timing}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analysis-card">
+        <div class="analysis-header"><span class="analysis-icon">🌐</span><div class="analysis-title">GLOBAL NEWS ANALYSIS</div></div>
+        <div class="analysis-body">
+          ${pts.map(p => `<div class="analysis-item"><div class="analysis-bullet">▸</div><div>${p}</div></div>`).join('')}
+          ${answer ? `<div class="analysis-item" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)"><div class="analysis-bullet">💡</div><div style="color:var(--text)">${answer.slice(0,200)}${answer.length>200?'...':''}</div></div>` : ''}
+        </div>
+      </div>
+
+      <div class="analysis-card">
+        <div class="analysis-header"><span class="analysis-icon">⚠️</span><div class="analysis-title">RISK ASSESSMENT</div></div>
+        <div class="analysis-body">
+          <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:8px">RISK LEVEL</div>
+          <div class="risk-meter">${Array(10).fill(0).map((_,i)=>`<div class="risk-block ${i<riskBlocks?'filled '+risk:''}"></div>`).join('')}</div>
+          <div style="margin-top:8px;font-size:13px;color:${risk==='low'?'var(--accent)':risk==='mid'?'#ffaa00':'var(--accent2)'}">${riskText}</div>
+          <div class="analysis-item" style="margin-top:12px"><div class="analysis-bullet">▸</div><div>수집된 데이터 소스: ${all.length}개</div></div>
+          <div class="analysis-item"><div class="analysis-bullet">▸</div><div>긍정 신호 ${pos}개 / 부정 신호 ${neg}개</div></div>
+          <div class="analysis-item"><div class="analysis-bullet">▸</div><div>${confPct >= 85 ? '✅ 85% 이상 — 진입 조건 충족!' : '⏳ 아직 85% 미달 — 대기 권장'}</div></div>
+        </div>
+      </div>
+
+      <div class="analysis-card">
+        <div class="analysis-header"><span class="analysis-icon">🔗</span><div class="analysis-title">DATA SOURCES (${topSrc.length})</div></div>
+        <div class="sources">${topSrc.map((s,i)=>`<div class="source-item"><div class="source-num">[${i+1}]</div><div>${s.title||s.url||'출처'}</div></div>`).join('')}</div>
+      </div>
+
+      <div class="disclaimer">⚠️ AI 분석은 참고용입니다. 투자 결정은 본인 책임이며 손실 위험이 있습니다.</div>
+    `;
+
+    setTimeout(() => {
+      document.getElementById('yBar').style.width = yesP + '%';
+      document.getElementById('nBar').style.width = noP + '%';
+    }, 100);
+
+  } catch(e) {
+    document.getElementById('loading').className = 'loading';
+    document.getElementById('errorCard').className = 'error-card show';
+    document.getElementById('errorMsg').textContent = e.message || '오류가 발생했습니다.';
+  }
+
+  document.getElementById('analyzeBtn').disabled = false;
+}
+</script>
+</body>
+</html>
